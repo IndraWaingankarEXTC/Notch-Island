@@ -95,7 +95,7 @@ class MainActivity : Activity() {
 
         // width: 1.2x .. 3.6x of the physical notch width
         seekWidth.progress = ((prefs.widthScale - 1.2f) * 10f).toInt().coerceIn(0, 24)
-        seekWidth.setOnSeekBarChangeListener(object : SimpleSeek {
+        seekWidth.setOnSeekBarChangeListener(object : SimpleSeek() {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val scale = 1.2f + progress / 10f
                 prefs.widthScale = scale
@@ -107,10 +107,10 @@ class MainActivity : Activity() {
 
         // height: 0 .. 30 dp below the status bar
         seekHeight.progress = prefs.extraHeightDp.coerceIn(0, 30)
-        seekHeight.setOnSeekBarChangeListener(object : SimpleSeek {
+        seekHeight.setOnSeekBarChangeListener(object : SimpleSeek() {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 prefs.extraHeightDp = progress
-                tvHeight.text = "Extra height below status bar: $progressdp"
+                tvHeight.text = "Extra height below status bar: ${progress}dp"
                 if (fromUser) IslandService.send(this@MainActivity, IslandService.ACTION_REFRESH)
             }
         })
@@ -118,7 +118,7 @@ class MainActivity : Activity() {
 
         // expanded width: 280 .. 440 dp
         seekExpanded.progress = (prefs.expandedWidthDp - 280).coerceIn(0, 160)
-        seekExpanded.setOnSeekBarChangeListener(object : SimpleSeek {
+        seekExpanded.setOnSeekBarChangeListener(object : SimpleSeek() {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val width = 280 + progress
                 prefs.expandedWidthDp = width
