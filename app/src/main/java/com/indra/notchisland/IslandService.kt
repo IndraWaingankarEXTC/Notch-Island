@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import com.indra.notchisland.watchers.BatteryWatcher
 import com.indra.notchisland.watchers.MediaWatcher
+import com.indra.notchisland.watchers.NotificationWatcher
 import com.indra.notchisland.watchers.StopwatchWatcher
 import com.indra.notchisland.watchers.TorchWatcher
 import java.util.LinkedHashMap
@@ -26,11 +27,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Owns the overlay window and the list of live items.
- *
- * The window is deliberately kept exactly as big as the capsule is right now, so
- * it never eats touches meant for the status bar or an app behind it. Expanding
- * therefore means resizing the window every animation frame.
+ * Owns the overlay window and the live item registry. The window is kept exactly
+ * as big as the island is right now, so it never eats touches it should not.
  */
 class IslandService : Service(), IslandView.Callback {
 
@@ -39,6 +37,7 @@ class IslandService : Service(), IslandView.Callback {
         const val ACTION_TEST_CHARGING = "com.indra.notchisland.TEST_CHARGING"
         const val ACTION_TEST_TORCH = "com.indra.notchisland.TEST_TORCH"
         const val ACTION_TEST_STOPWATCH = "com.indra.notchisland.TEST_STOPWATCH"
+        const val ACTION_TEST_STACK = "com.indra.notchisland.TEST_STACK"
         const val ACTION_REFRESH = "com.indra.notchisland.REFRESH"
 
         private const val CHANNEL_ID = "notch_island"
@@ -79,9 +78,11 @@ class IslandService : Service(), IslandView.Callback {
     private var torch: TorchWatcher? = null
     private var media: MediaWatcher? = null
     private var stopwatch: StopwatchWatcher? = null
+    private var notifications: NotificationWatcher? = null
 
     private var notchCenterX = 0
     private var screenW = 0
+    private var yOffsetPx = 0
     private var cW = 0
     private var cH = 0
     private var eW = 0
@@ -111,7 +112,12 @@ class IslandService : Service(), IslandView.Callback {
             ACTION_TEST_CHARGING -> testCharging()
             ACTION_TEST_TORCH -> testTorch()
             ACTION_TEST_STOPWATCH -> stopwatch?.toggle()
-            ACTION_REFRESH -> refresh()
+            ACTION_TEST_STACK -> testStack()
+            ACTION_REFRESH -> {
+                media?.start()
+                notifications?.refresh()
+                refresh()
+            }
         }
         return START_STICKY
     }
@@ -121,6 +127,7 @@ class IslandService : Service(), IslandView.Callback {
         torch?.stop()
         media?.stop()
         stopwatch?.stop()
+        notifications?.stop()
         removeWindow()
         super.onDestroy()
     }
@@ -183,6 +190,17 @@ class IslandService : Service(), IslandView.Callback {
             }.also { it.start() }
         }
 
+        if (notifications == null) {
+            notifications = NotificationWatcher(this) { item ->
+                if (item == null) {
+                    items.remove(IslandKind.NOTIFICATION)
+                } else {
+                    items[IslandKind.NOTIFICATION] = item
+                }
+                refresh()
+            }.also { it.start() }
+        }
+
         if (stopwatch == null) {
             stopwatch = StopwatchWatcher { elapsed, running, active ->
                 if (!active) {
@@ -202,22 +220,23 @@ class IslandService : Service(), IslandView.Callback {
 
     // ------------------------------------------------------------- geometry
 
-    private fun computeGeometry() {
+    private fun computeGeometry(count: Int) {
         val m = NotchGeometry.read(this)
         screenW = m.screenWidth
         val cut = m.cutout
         val notchWidth = cut?.width()?.toFloat() ?: (m.screenWidth * 0.085f)
         notchCenterX = cut?.let { (it.left + it.right) / 2 } ?: (m.screenWidth / 2)
 
-        cW = max(notchWidth * prefs.widthScale, dp(118f).toFloat())
+        cW = max(notchWidth * prefs.widthScale, dp(150f).toFloat())
             .toInt()
-            .coerceAtMost((m.screenWidth * 0.62f).toInt())
+            .coerceAtMost((m.screenWidth * 0.72f).toInt())
 
         val notchBottom = cut?.bottom ?: 0
         cH = max(m.statusBarHeight, notchBottom) + dp(prefs.extraHeightDp.toFloat())
 
         eW = min(dp(prefs.expandedWidthDp.toFloat()), m.screenWidth - dp(20f))
-        eH = dp(132f)
+        eH = if (count <= 1) dp(132f) else dp(12f) + dp(56f) * min(count, 3)
+        yOffsetPx = dp(prefs.yOffsetDp.toFloat())
     }
 
     // ---------------------------------------------------------------- window
@@ -229,7 +248,7 @@ class IslandService : Service(), IslandView.Callback {
             return
         }
         if (index >= list.size) index = 0
-        computeGeometry()
+        computeGeometry(list.size)
         showWindow()
         view?.items = list
         view?.index = index
@@ -244,6 +263,8 @@ class IslandService : Service(), IslandView.Callback {
         v.collapsedHeight = cH
         v.expandedWidth = eW
         v.expandedHeight = eH
+        v.flushTop = prefs.flushTop
+        v.bottomRadius = prefs.bottomRadiusDp * resources.displayMetrics.density
 
         if (params == null) {
             val p = WindowManager.LayoutParams(
@@ -259,7 +280,7 @@ class IslandService : Service(), IslandView.Callback {
             )
             p.gravity = Gravity.TOP or Gravity.LEFT
             p.x = (notchCenterX - cW / 2).coerceIn(0, (screenW - cW).coerceAtLeast(0))
-            p.y = 0
+            p.y = yOffsetPx
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 p.layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -298,7 +319,7 @@ class IslandService : Service(), IslandView.Callback {
         p.width = (v.collapsedWidth + (v.expandedWidth - v.collapsedWidth) * f).toInt()
         p.height = (v.collapsedHeight + (v.expandedHeight - v.collapsedHeight) * f).toInt()
         p.x = (notchCenterX - p.width / 2).coerceIn(0, (screenW - p.width).coerceAtLeast(0))
-        p.y = 0
+        p.y = yOffsetPx
         try {
             wm.updateViewLayout(v, p)
         } catch (ignored: Exception) {
@@ -360,6 +381,21 @@ class IslandService : Service(), IslandView.Callback {
         refresh()
     }
 
+    /** Fills the island with four items so you can see the stacked card. */
+    private fun testStack() {
+        testMedia()
+        testCharging()
+        testTorch()
+        items[IslandKind.NOTIFICATION] = IslandItem(
+            kind = IslandKind.NOTIFICATION,
+            title = "Navigating to Home",
+            subtitle = "12 min · 4.2 km",
+            progress = 0.35f,
+            accent = 0xFF0A84FF.toInt()
+        )
+        refresh()
+    }
+
     // ---------------------------------------------------------- notification
 
     private fun createChannel() {
@@ -394,7 +430,7 @@ class IslandService : Service(), IslandView.Callback {
         }
         return builder
             .setContentTitle("Notch Island is running")
-            .setContentText("The capsule appears when something is active")
+            .setContentText("The island appears when something is active")
             .setSmallIcon(R.drawable.ic_island)
             .setContentIntent(intent)
             .setOngoing(true)

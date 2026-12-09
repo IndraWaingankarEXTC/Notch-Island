@@ -10,8 +10,10 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -58,6 +60,10 @@ class MainActivity : Activity() {
 
         btnToggle.setOnClickListener { toggleService() }
 
+        findViewById<Button>(R.id.btnStack).setOnClickListener {
+            startIfNeeded()
+            IslandService.send(this, IslandService.ACTION_TEST_STACK)
+        }
         findViewById<Button>(R.id.btnMedia).setOnClickListener {
             startIfNeeded()
             IslandService.send(this, IslandService.ACTION_TEST_MEDIA)
@@ -75,6 +81,7 @@ class MainActivity : Activity() {
             IslandService.send(this, IslandService.ACTION_TEST_STOPWATCH)
         }
 
+        setupShape()
         setupSliders()
         askNotificationPermission()
     }
@@ -84,41 +91,80 @@ class MainActivity : Activity() {
         updateUi()
     }
 
+    private fun setupShape() {
+        val swFlush = findViewById<Switch>(R.id.swFlush)
+        swFlush.isChecked = prefs.flushTop
+        swFlush.setOnCheckedChangeListener { _, checked ->
+            prefs.flushTop = checked
+            IslandService.send(this, IslandService.ACTION_REFRESH)
+        }
+
+        val swLive = findViewById<Switch>(R.id.swLive)
+        swLive.isChecked = prefs.showNotifications
+        swLive.setOnCheckedChangeListener { _, checked ->
+            prefs.showNotifications = checked
+            IslandService.send(this, IslandService.ACTION_REFRESH)
+        }
+    }
+
     private fun setupSliders() {
         val tvWidth = findViewById<TextView>(R.id.tvWidth)
         val tvHeight = findViewById<TextView>(R.id.tvHeight)
+        val tvRadius = findViewById<TextView>(R.id.tvRadius)
+        val tvOffset = findViewById<TextView>(R.id.tvOffset)
         val tvExpanded = findViewById<TextView>(R.id.tvExpanded)
 
         val seekWidth = findViewById<SeekBar>(R.id.seekWidth)
         val seekHeight = findViewById<SeekBar>(R.id.seekHeight)
+        val seekRadius = findViewById<SeekBar>(R.id.seekRadius)
+        val seekOffset = findViewById<SeekBar>(R.id.seekOffset)
         val seekExpanded = findViewById<SeekBar>(R.id.seekExpanded)
 
-        // width: 1.2x .. 3.6x of the physical notch width
-        seekWidth.progress = ((prefs.widthScale - 1.2f) * 10f).toInt().coerceIn(0, 24)
-        seekWidth.setOnSeekBarChangeListener(object : SimpleSeek {
+        // width: 1.2x .. 3.8x of the physical notch width
+        seekWidth.progress = ((prefs.widthScale - 1.2f) * 10f).toInt().coerceIn(0, 26)
+        tvWidth.text = widthLabel(prefs.widthScale)
+        seekWidth.setOnSeekBarChangeListener(object : SimpleSeek() {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val scale = 1.2f + progress / 10f
                 prefs.widthScale = scale
-                tvWidth.text = String.format("Width vs notch: %.1f×", scale)
+                tvWidth.text = widthLabel(scale)
                 if (fromUser) IslandService.send(this@MainActivity, IslandService.ACTION_REFRESH)
             }
         })
-        tvWidth.text = String.format("Width vs notch: %.1f×", prefs.widthScale)
 
-        // height: 0 .. 30 dp below the status bar
         seekHeight.progress = prefs.extraHeightDp.coerceIn(0, 30)
-        seekHeight.setOnSeekBarChangeListener(object : SimpleSeek {
+        tvHeight.text = "Depth below status bar: ${prefs.extraHeightDp}dp"
+        seekHeight.setOnSeekBarChangeListener(object : SimpleSeek() {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 prefs.extraHeightDp = progress
-                tvHeight.text = "Extra height below status bar: $progressdp"
+                tvHeight.text = "Depth below status bar: ${progress}dp"
                 if (fromUser) IslandService.send(this@MainActivity, IslandService.ACTION_REFRESH)
             }
         })
-        tvHeight.text = "Extra height below status bar: ${prefs.extraHeightDp}dp"
 
-        // expanded width: 280 .. 440 dp
+        seekRadius.progress = prefs.bottomRadiusDp.coerceIn(0, 34)
+        tvRadius.text = "Bottom corner radius: ${prefs.bottomRadiusDp}dp"
+        seekRadius.setOnSeekBarChangeListener(object : SimpleSeek() {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                prefs.bottomRadiusDp = progress
+                tvRadius.text = "Bottom corner radius: ${progress}dp"
+                if (fromUser) IslandService.send(this@MainActivity, IslandService.ACTION_REFRESH)
+            }
+        })
+
+        seekOffset.progress = prefs.yOffsetDp.coerceIn(0, 48)
+        tvOffset.text = "Push down: ${prefs.yOffsetDp}dp"
+        seekOffset.setOnSeekBarChangeListener(object : SimpleSeek() {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                prefs.yOffsetDp = progress
+                tvOffset.text = "Push down: ${progress}dp"
+                if (fromUser) IslandService.send(this@MainActivity, IslandService.ACTION_REFRESH)
+            }
+        })
+
         seekExpanded.progress = (prefs.expandedWidthDp - 280).coerceIn(0, 160)
-        seekExpanded.setOnSeekBarChangeListener(object : SimpleSeek {
+        tvExpanded.text = "Expanded card width: ${prefs.expandedWidthDp}dp"
+        seekExpanded.setOnSeekBarChangeListener(object : SimpleSeek() {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val width = 280 + progress
                 prefs.expandedWidthDp = width
@@ -126,8 +172,10 @@ class MainActivity : Activity() {
                 if (fromUser) IslandService.send(this@MainActivity, IslandService.ACTION_REFRESH)
             }
         })
-        tvExpanded.text = "Expanded card width: ${prefs.expandedWidthDp}dp"
     }
+
+    private fun widthLabel(scale: Float): String =
+        String.format(Locale.US, "Width vs notch: %.1f×", scale)
 
     private fun askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -150,7 +198,7 @@ class MainActivity : Activity() {
         } else {
             prefs.enabled = true
             IslandService.start(this)
-            Toast.makeText(this, "Capsule on. Play some music to see it.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Island on. Play something to see it.", Toast.LENGTH_SHORT).show()
         }
         updateUi()
     }
@@ -178,13 +226,13 @@ class MainActivity : Activity() {
 
         val notif = IslandListenerService.hasAccess(this)
         tvNotif.text = if (notif) {
-            "Notification access: granted (music works)"
+            "Notification access: granted"
         } else {
-            "Notification access: not granted (music will not show)"
+            "Notification access: not granted (music and live notifications will not show)"
         }
         tvNotif.setTextColor(if (notif) 0xFF34C759.toInt() else 0xFFFF9F0A.toInt())
 
-        btnToggle.text = if (prefs.enabled) "Stop capsule" else "Start capsule"
+        btnToggle.text = if (prefs.enabled) "Stop island" else "Start island"
     }
 
     private abstract class SimpleSeek : SeekBar.OnSeekBarChangeListener {

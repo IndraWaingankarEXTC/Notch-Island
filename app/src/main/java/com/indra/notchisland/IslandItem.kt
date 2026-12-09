@@ -2,16 +2,9 @@ package com.indra.notchisland
 
 import android.graphics.Bitmap
 
-/** The four things the capsule can show. One entry per kind at a time. */
-enum class IslandKind { MEDIA, CHARGING, TORCH, STOPWATCH }
+/** What the shape can show. One entry per kind at a time. */
+enum class IslandKind { MEDIA, CHARGING, TORCH, STOPWATCH, NOTIFICATION }
 
-/**
- * A single live item rendered inside the capsule.
- *
- * @param progress 0f..1f for battery level / media position, -1f when unknown
- * @param accent   colour used by the charging liquid and small highlights
- * @param art      album art for media
- */
 data class IslandItem(
     val kind: IslandKind,
     val title: String,

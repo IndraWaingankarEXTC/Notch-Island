@@ -9,23 +9,41 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("notch_island", Context.MODE_PRIVATE)
 
-    /** User pressed "Start capsule" and the overlay service should be running. */
     var enabled: Boolean
         get() = sp.getBoolean("enabled", false)
         set(value) = sp.edit().putBoolean("enabled", value).apply()
 
-    /** Collapsed pill width = notch width × this. 1.9 keeps it comfortably wider than the notch. */
+    /** Collapsed width = notch width × this. */
     var widthScale: Float
-        get() = sp.getFloat("width_scale", 1.9f)
+        get() = sp.getFloat("width_scale", 2.6f)
         set(value) = sp.edit().putFloat("width_scale", value).apply()
 
-    /** How far the pill dips below the status bar, in dp. Gives it the "fat" look. */
+    /** How far the shape dips below the status bar, in dp. */
     var extraHeightDp: Int
-        get() = sp.getInt("extra_height_dp", 12)
+        get() = sp.getInt("extra_height_dp", 14)
         set(value) = sp.edit().putInt("extra_height_dp", value).apply()
 
-    /** Width of the expanded card, in dp. */
     var expandedWidthDp: Int
         get() = sp.getInt("expanded_width_dp", 360)
         set(value) = sp.edit().putInt("expanded_width_dp", value).apply()
+
+    /** true = wide notch welded to the top edge, false = floating capsule. */
+    var flushTop: Boolean
+        get() = sp.getBoolean("flush_top", true)
+        set(value) = sp.edit().putBoolean("flush_top", value).apply()
+
+    /** Bottom corner radius of the notch shape, in dp. */
+    var bottomRadiusDp: Int
+        get() = sp.getInt("bottom_radius_dp", 20)
+        set(value) = sp.edit().putInt("bottom_radius_dp", value).apply()
+
+    /** Pushes the whole thing down, in dp. Useful if SystemUI draws above it. */
+    var yOffsetDp: Int
+        get() = sp.getInt("y_offset_dp", 0)
+        set(value) = sp.edit().putInt("y_offset_dp", value).apply()
+
+    /** Mirror other ongoing notifications (navigation, recorder, downloads…). */
+    var showNotifications: Boolean
+        get() = sp.getBoolean("show_notifications", true)
+        set(value) = sp.edit().putBoolean("show_notifications", value).apply()
 }

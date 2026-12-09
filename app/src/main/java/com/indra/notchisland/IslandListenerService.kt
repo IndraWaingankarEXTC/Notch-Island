@@ -4,18 +4,26 @@ import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import com.indra.notchisland.watchers.NotificationWatcher
 
 /**
- * We do not read notification content. The listener exists only because
- * MediaSessionManager refuses to hand out media controllers unless the app
- * holds notification access. It also tells us when access is granted.
+ * Notification access is what unlocks media sessions, and it is also how the
+ * generic "anything with an ongoing notification" pill works.
  */
 class IslandListenerService : NotificationListenerService() {
 
     companion object {
         @Volatile
+        var instance: IslandListenerService? = null
+            private set
+
+        @Volatile
         var connected: Boolean = false
             private set
+
+        @Volatile
+        var watcher: NotificationWatcher? = null
 
         fun hasAccess(context: Context): Boolean {
             val flat = Settings.Secure.getString(
@@ -30,9 +38,21 @@ class IslandListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         connected = true
+        instance = this
+        watcher?.refresh()
     }
 
     override fun onListenerDisconnected() {
         connected = false
+        instance = null
+        watcher?.refresh()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        watcher?.refresh()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        watcher?.refresh()
     }
 }

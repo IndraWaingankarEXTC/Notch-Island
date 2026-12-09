@@ -23,7 +23,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="A capsule that sits on your waterdrop notch. It stays hidden until something is happening: music, flashlight, charging or a stopwatch."
+            android:text="A wide notch shape that covers your waterdrop camera. Hidden until something is live: music, flashlight, charging, a stopwatch, or any ongoing notification."
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
@@ -66,30 +66,32 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Allow notification access (for music)" />
+            android:text="Allow notification access (music + live notifications)" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="2 · Capsule"
+            android:text="2 · Shape"
             android:textColor="@color/text_primary"
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btnToggle"
+        <Switch
+            android:id="@+id/swFlush"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Start capsule" />
+            android:checked="true"
+            android:text="Weld to top edge (wide notch)"
+            android:textColor="@color/text_primary" />
 
         <TextView
             android:id="@+id/tvWidth"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="Width vs notch: 1.9×"
+            android:layout_marginTop="14dp"
+            android:text="Width vs notch"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
@@ -97,15 +99,15 @@
             android:id="@+id/seekWidth"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="24"
-            android:progress="7" />
+            android:max="26"
+            android:progress="14" />
 
         <TextView
             android:id="@+id/tvHeight"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Extra height below status bar: 12dp"
+            android:text="Depth below status bar"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
@@ -114,14 +116,46 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:max="30"
-            android:progress="12" />
+            android:progress="14" />
+
+        <TextView
+            android:id="@+id/tvRadius"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Bottom corner radius"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <SeekBar
+            android:id="@+id/seekRadius"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="34"
+            android:progress="20" />
+
+        <TextView
+            android:id="@+id/tvOffset"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Push down (if HyperOS draws above it)"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <SeekBar
+            android:id="@+id/seekOffset"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="48"
+            android:progress="0" />
 
         <TextView
             android:id="@+id/tvExpanded"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Expanded card width: 360dp"
+            android:text="Expanded card width"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
@@ -135,25 +169,57 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="3 · Try it"
+            android:layout_marginTop="20dp"
+            android:text="3 · Sources"
             android:textColor="@color/text_primary"
             android:textSize="16sp"
             android:textStyle="bold" />
 
+        <Switch
+            android:id="@+id/swLive"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:checked="true"
+            android:text="Mirror other ongoing notifications"
+            android:textColor="@color/text_primary" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Start the capsule first, then fire any of these. They behave exactly like the real events."
+            android:layout_marginTop="4dp"
+            android:text="Navigation, screen recorders, downloads, calls — anything that keeps an ongoing notification. Needs notification access."
             android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="4 · Run"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Start island" />
+
+        <Button
+            android:id="@+id/btnStack"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Simulate 4 live items (stacked)" />
 
         <Button
             android:id="@+id/btnMedia"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:text="Simulate music" />
 
         <Button
@@ -181,7 +247,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Tip: tap the capsule to expand it, tap outside the card area or swipe left/right on the collapsed pill to switch between active items."
+            android:text="Tap the island to expand. Swipe left or right on the collapsed pill to switch items. Swipe down to shrink it again."
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 

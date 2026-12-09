@@ -146,3 +146,39 @@ volume changes, call in progress, download progress.
 ## Licence
 
 MIT — do whatever you want with it.
+
+---
+
+## v1.1 — wide notch shape, stacking, live notifications
+
+**Shape.** The outline is now welded to the top edge: square top corners, rounded
+bottom corners, sized to swallow the camera. It reads as one wide notch instead of
+an ellipse floating in the status bar. `Settings → Shape` has:
+
+- **Weld to top edge** — on for the notch look, off for the old floating capsule.
+- **Width vs notch** — 1.2×–3.8× of the physical cutout (default 2.6×).
+- **Depth below status bar** — how far it dips (default 14dp).
+- **Bottom corner radius** — 0–34dp (default 20dp).
+- **Push down** — 0–48dp, for phones where SystemUI draws on top of the overlay.
+
+**Stacking.** When more than one thing is live, the collapsed pill shows dots for
+how many, and the expanded card becomes a list of up to three rows — each with its
+own icon, title and action chip. Swipe the collapsed pill left/right to choose the
+item; swipe down to shrink the card.
+
+**Live notifications.** A new source mirrors any *ongoing* notification: turn-by-turn
+navigation, screen recorders, downloads, calls, timers posted by other apps. It is
+the same trick the big island apps use, which is why they appear to support
+everything. Toggle it off in `Settings → Sources` if it gets noisy.
+
+### Xiaomi's own island drawing on top
+
+On HyperOS 3 the system feature is called **Focus notifications** (also "Featured
+notifications"); on HyperOS 4 it is **HyperIsland**. It is granted per app and it
+renders from SystemUI, which is a layer above any overlay — so no overlay app can
+draw over it. Turn it off for the app that keeps appearing:
+
+`Settings → Notifications & Control center → App notifications → [that app] →`
+turn off **Focus notifications** / **Featured notifications**.
+
+If you would rather keep both, use **Push down** to separate them.
