@@ -36,6 +36,12 @@ enum class IslandAction {
  */
 class IslandView(context: Context) : View(context) {
 
+    companion object {
+        const val THEME_DARK = 0
+        const val THEME_LIGHT = 1
+        const val THEME_GLASS = 2
+    }
+
     interface Callback {
         fun onLayoutSizeChanged()
         fun onCycle(delta: Int)
@@ -70,6 +76,59 @@ class IslandView(context: Context) : View(context) {
 
     /** Half the physical camera cutout width in pixels. Content is kept clear of it. */
     var cameraHalfWidth = 0f
+
+    /** 0 dark, 1 light, 2 glass. */
+    var themeMode = THEME_DARK
+
+    /** 0..1, how long the outline hugs the top edge before dipping. */
+    var curve = 0.2f
+
+    private var fgColor = Color.WHITE
+    private var subColor = 0xFF9A9AA0.toInt()
+
+    fun applyTheme(mode: Int) {
+        themeMode = mode
+        when (mode) {
+            THEME_LIGHT -> {
+                bgPaint.color = 0xFFF5F5F8.toInt()
+                fgColor = 0xFF0E0E12.toInt()
+                subColor = 0xFF5B5B66.toInt()
+                ringPaint.color = 0x18000000
+                chipBgPaint.color = 0x14000000
+                artBgPaint.color = 0xFFE3E3EA.toInt()
+                btnBgPaint.color = 0xFF0E0E12.toInt()
+                btnFgPaint.color = Color.WHITE
+            }
+            THEME_GLASS -> {
+                bgPaint.color = 0xCC14141A.toInt()
+                fgColor = Color.WHITE
+                subColor = 0xFFC6C6CF.toInt()
+                ringPaint.color = 0x45FFFFFF
+                chipBgPaint.color = 0x26FFFFFF
+                artBgPaint.color = 0x30FFFFFF
+                btnBgPaint.color = Color.WHITE
+                btnFgPaint.color = 0xFF0E0E12.toInt()
+            }
+            else -> {
+                bgPaint.color = Color.BLACK
+                fgColor = Color.WHITE
+                subColor = 0xFF9A9AA0.toInt()
+                ringPaint.color = 0x1FFFFFFF
+                chipBgPaint.color = 0x1FFFFFFF
+                artBgPaint.color = 0xFF232327.toInt()
+                btnBgPaint.color = Color.WHITE
+                btnFgPaint.color = Color.BLACK
+            }
+        }
+        titlePaint.color = fgColor
+        rowTitlePaint.color = fgColor
+        pillPaint.color = fgColor
+        chipPaint.color = fgColor
+        bigPercentPaint.color = fgColor
+        subPaint.color = subColor
+        rowSubPaint.color = subColor
+        invalidate()
+    }
 
     var fraction = 0f
         private set
@@ -282,12 +341,23 @@ class IslandView(context: Context) : View(context) {
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        val stacked = items.size > 1
         val capsuleRadius = collapsedHeight / 2f + (dp(26f) - collapsedHeight / 2f) * fraction
         val radius = if (flushTop) bottomRadius else capsuleRadius
 
-        buildShape(w, h, radius)
-        canvas.drawPath(shapePath, bgPaint)
-        if (!flushTop) canvas.drawPath(shapePath, ringPaint)
+        // One outline while collapsed; it dissolves as the separate slabs fade in.
+        val shapeAlpha = if (stacked) (1f - fraction * 1.4f).coerceIn(0f, 1f) else 1f
+        if (shapeAlpha > 0.01f) {
+            buildShape(w, h, radius)
+            val savedBg = bgPaint.alpha
+            val savedRing = ringPaint.alpha
+            bgPaint.alpha = (savedBg * shapeAlpha).toInt()
+            ringPaint.alpha = (savedRing * shapeAlpha).toInt()
+            canvas.drawPath(shapePath, bgPaint)
+            if (!flushTop || themeMode != THEME_DARK) canvas.drawPath(shapePath, ringPaint)
+            bgPaint.alpha = savedBg
+            ringPaint.alpha = savedRing
+        }
 
         val item = items.getOrNull(index)
         if (item == null) return
@@ -299,8 +369,8 @@ class IslandView(context: Context) : View(context) {
         }
         if (fraction > 0.08f) {
             val layer = canvas.saveLayerAlpha(0f, 0f, w, h, (fraction * 255f).toInt())
-            if (items.size > 1) {
-                drawStack(canvas, w, h)
+            if (stacked) {
+                drawSlabs(canvas, w, h)
             } else {
                 drawExpanded(canvas, item, w, h, radius)
             }
@@ -315,9 +385,9 @@ class IslandView(context: Context) : View(context) {
     }
 
     /**
-     * Square top corners (the outline merges into the screen edge), rounded
-     * bottom corners. That is what makes it look like a wide notch instead of
-     * an ellipse sitting in the status bar.
+     * Wide notch that melts into the frame: the outline leaves the top edge
+     * horizontally, eases to the deepest point at the centre and comes back
+     * up the same way. No corner anywhere.
      */
     private fun buildShape(w: Float, h: Float, radius: Float) {
         shapePath.reset()
@@ -325,13 +395,16 @@ class IslandView(context: Context) : View(context) {
             shapePath.addRoundRect(RectF(0f, 0f, w, h), radius, radius, Path.Direction.CW)
             return
         }
-        val r = radius.coerceIn(0f, minOf(h * 0.95f, w * 0.35f))
+        // Wide notch that melts into the frame. The outline leaves the top edge
+        // horizontally, eases down to the deepest point at the centre and comes
+        // back up the same way — no corner anywhere, so it reads as part of the
+        // bezel instead of a box stuck onto it.
+        val cx = w / 2f
+        val k = curve.coerceIn(0.04f, 0.34f)
         shapePath.moveTo(0f, 0f)
         shapePath.lineTo(w, 0f)
-        shapePath.lineTo(w, h - r)
-        shapePath.quadTo(w, h, w - r, h)
-        shapePath.lineTo(r, h)
-        shapePath.quadTo(0f, h, 0f, h - r)
+        shapePath.cubicTo(w * (1f - k), 0f, w * 0.72f, h, cx, h)
+        shapePath.cubicTo(w * 0.28f, h, w * k, 0f, 0f, 0f)
         shapePath.close()
     }
 
@@ -346,59 +419,56 @@ class IslandView(context: Context) : View(context) {
 
     private fun drawCollapsed(c: Canvas, item: IslandItem, w: Float, h: Float) {
         val cy = h / 2f
-        val pad = dp(10f)
-        val gap = dp(9f)
+        val pad = dp(12f)
+        val gap = dp(10f)
 
-        // The camera sits dead centre. Everything is drawn in the two lanes beside
-        // it, so no glyph or label is ever hidden behind the lens.
+        // The camera is dead centre. Everything lives in the two lanes beside it,
+        // and the collapsed state is icon-only so nothing can be clipped.
         val leftEnd = w / 2f - cameraHalfWidth - gap
         val rightStart = w / 2f + cameraHalfWidth + gap
         val leftW = leftEnd - pad
         val rightW = (w - pad) - rightStart
 
-        if (leftW >= dp(11f) && rightW >= dp(11f)) {
-            val iconSize = minOf(h * 0.52f, dp(26f))
+        if (leftW >= dp(10f)) {
+            val iconSize = minOf(h * 0.5f, dp(24f), leftW)
             when (item.kind) {
                 IslandKind.MEDIA -> {
-                    val artSize = minOf(h * 0.55f, leftW)
+                    val artSize = minOf(h * 0.52f, leftW)
                     drawArt(
                         c, item.art,
                         RectF(leftEnd - artSize, cy - artSize / 2f, leftEnd, cy + artSize / 2f),
                         artSize / 2f
                     )
-                    drawWaveform(c, rightStart, cy, item.playing)
                 }
+                IslandKind.CHARGING -> drawBolt(c, leftEnd - iconSize / 2f, cy, iconSize)
+                IslandKind.TORCH -> drawTorch(c, leftEnd - iconSize / 2f, cy, iconSize)
+                IslandKind.STOPWATCH -> drawClock(c, leftEnd - iconSize / 2f, cy, iconSize)
+                IslandKind.NOTIFICATION -> drawBell(c, leftEnd - iconSize / 2f, cy, iconSize)
+            }
+        }
 
+        if (rightW >= dp(10f)) {
+            when (item.kind) {
+                IslandKind.MEDIA -> drawWaveform(c, rightStart, cy, item.playing)
                 IslandKind.CHARGING -> {
-                    drawBolt(c, leftEnd - iconSize / 2f, cy, iconSize)
                     val label = "${(item.progress.coerceIn(0f, 1f) * 100f).roundToInt()}%"
                     c.drawText(fit(label, pillPaint, rightW), rightStart, baseline(cy, pillPaint), pillPaint)
                 }
-
-                IslandKind.TORCH -> {
-                    drawTorch(c, leftEnd - iconSize / 2f, cy, iconSize)
-                }
-
-                IslandKind.STOPWATCH -> {
-                    drawClock(c, leftEnd - iconSize / 2f, cy, iconSize)
+                IslandKind.STOPWATCH ->
                     c.drawText(fit(item.title, pillPaint, rightW), rightStart, baseline(cy, pillPaint), pillPaint)
-                }
-
-                IslandKind.NOTIFICATION -> {
-                    drawBell(c, leftEnd - iconSize / 2f, cy, iconSize)
-                    c.drawText(fit(item.title, pillPaint, rightW), rightStart, baseline(cy, pillPaint), pillPaint)
+                else -> {
                 }
             }
         }
 
-        // stack hint: how many things are live, and which one you are looking at
+        // stack hint
         if (items.size > 1) {
             val n = minOf(items.size, 3)
             val spacing = dp(7f)
             val startX = (w - (n - 1) * spacing) / 2f
             for (i in 0 until n) {
-                glyphPaint.color = if (i == index) 0xCCFFFFFF.toInt() else 0x44FFFFFF
-                c.drawCircle(startX + i * spacing, h - dp(6f), dp(1.7f), glyphPaint)
+                glyphPaint.color = withAlpha(fgColor, if (i == index) 0xCC else 0x44)
+                c.drawCircle(startX + i * spacing, h - dp(5f), dp(1.6f), glyphPaint)
             }
         }
     }
@@ -426,7 +496,7 @@ class IslandView(context: Context) : View(context) {
     private fun drawWaveform(c: Canvas, x: Float, cy: Float, playing: Boolean) {
         val barW = dp(3f)
         val gap = dp(3.5f)
-        accentPaint.color = Color.WHITE
+        accentPaint.color = fgColor
         for (i in 0 until 4) {
             val bx = x + i * (barW + gap)
             val amp = if (playing) {
@@ -500,7 +570,7 @@ class IslandView(context: Context) : View(context) {
                 controlRect.set(r)
                 val rr = dp(26f)
                 val reset = RectF(r.left - dp(10f) - rr, cy - rr / 2f, r.left - dp(10f), cy + rr / 2f)
-                trackPaint.color = 0x33FFFFFF
+                trackPaint.color = withAlpha(fgColor, 0x22)
                 c.drawRoundRect(reset, rr / 2f, rr / 2f, trackPaint)
                 drawSquareStop(c, reset)
                 secondaryRect.set(reset)
@@ -525,74 +595,75 @@ class IslandView(context: Context) : View(context) {
             val left = pad
             val right = w - pad
             tmp.set(left, barY - dp(1.5f), right, barY + dp(1.5f))
-            trackPaint.color = 0x33FFFFFF
+            trackPaint.color = withAlpha(fgColor, 0x22)
             c.drawRoundRect(tmp, dp(1.5f), dp(1.5f), trackPaint)
             tmp.right = left + (right - left) * item.progress
-            accentPaint.color = if (item.kind == IslandKind.CHARGING) item.accent else Color.WHITE
+            accentPaint.color = if (item.kind == IslandKind.CHARGING) item.accent else fgColor
             c.drawRoundRect(tmp, dp(1.5f), dp(1.5f), accentPaint)
         }
     }
 
     // ------------------------------------------------------- stacked cards
 
-    private fun drawStack(c: Canvas, w: Float, h: Float) {
+    private fun drawSlabs(c: Canvas, w: Float, h: Float) {
         rowRects.clear()
         rowKinds.clear()
         val shown = minOf(items.size, 3)
-        val pad = dp(12f)
-        val rowH = dp(56f)
-        var y = dp(6f)
+        val gap = dp(6f)
+        val slabH = (h - dp(8f) - gap * (shown - 1)) / shown
+        var y = dp(4f)
 
         for (i in 0 until shown) {
             val item = items[i]
-            val cy = y + rowH / 2f
-            val iconSize = dp(36f)
-            val iconRect = RectF(pad, cy - iconSize / 2f, pad + iconSize, cy + iconSize / 2f)
+            val slab = RectF(dp(4f), y, w - dp(4f), y + slabH)
+            c.drawRoundRect(slab, dp(18f), dp(18f), bgPaint)
+            if (themeMode != THEME_DARK) c.drawRoundRect(slab, dp(18f), dp(18f), ringPaint)
+
+            val cy = slab.centerY()
+            val pad = dp(12f)
+            val iconSize = dp(34f)
+            val iconRect = RectF(
+                slab.left + pad, cy - iconSize / 2f,
+                slab.left + pad + iconSize, cy + iconSize / 2f
+            )
             drawKindIcon(c, item, iconRect)
 
             val textLeft = iconRect.right + dp(11f)
             val label = actionLabel(item)
-            val chipW = chipPaint.measureText(label) + dp(20f)
-            val chipH = dp(26f)
-            val chipRect = RectF(w - pad - chipW, cy - chipH / 2f, w - pad, cy + chipH / 2f)
+            val chipW = chipPaint.measureText(label) + dp(18f)
+            val chipH = dp(25f)
+            val chipRect = RectF(slab.right - pad - chipW, cy - chipH / 2f, slab.right - pad, cy + chipH / 2f)
             c.drawRoundRect(chipRect, chipH / 2f, chipH / 2f, chipBgPaint)
             c.drawText(label, chipRect.centerX(), baseline(chipRect.centerY(), chipPaint), chipPaint)
 
             val avail = (chipRect.left - dp(8f)) - textLeft
-            if (avail > dp(24f)) {
+            if (avail > dp(20f)) {
                 c.drawText(
                     fit(item.title, rowTitlePaint, avail),
-                    textLeft,
-                    baseline(cy - dp(6f), rowTitlePaint),
-                    rowTitlePaint
+                    textLeft, baseline(cy - dp(6f), rowTitlePaint), rowTitlePaint
                 )
                 if (item.subtitle.isNotEmpty()) {
                     c.drawText(
                         fit(item.subtitle, rowSubPaint, avail),
-                        textLeft,
-                        baseline(cy + dp(10f), rowSubPaint),
-                        rowSubPaint
+                        textLeft, baseline(cy + dp(9f), rowSubPaint), rowSubPaint
                     )
                 }
             }
 
             if (item.progress in 0f..1f) {
-                tmp.set(textLeft, cy + dp(17f), chipRect.left - dp(8f), cy + dp(19f))
-                trackPaint.color = 0x33FFFFFF
+                val barLeft = textLeft
+                val barRight = chipRect.left - dp(8f)
+                tmp.set(barLeft, cy + dp(15f), barRight, cy + dp(17f))
+                trackPaint.color = withAlpha(fgColor, 0x22)
                 c.drawRoundRect(tmp, dp(1f), dp(1f), trackPaint)
-                tmp.right = textLeft + (chipRect.left - dp(8f) - textLeft) * item.progress
-                accentPaint.color = Color.WHITE
+                tmp.right = barLeft + (barRight - barLeft) * item.progress
+                accentPaint.color = if (item.kind == IslandKind.CHARGING) item.accent else fgColor
                 c.drawRoundRect(tmp, dp(1f), dp(1f), accentPaint)
             }
 
-            if (i < shown - 1) {
-                trackPaint.color = 0x14FFFFFF
-                c.drawRect(pad, y + rowH - dp(0.5f), w - pad, y + rowH + dp(0.5f), trackPaint)
-            }
-
-            rowRects.add(RectF(pad, y, w - pad, y + rowH))
+            rowRects.add(RectF(slab.left, slab.top, slab.right, slab.bottom))
             rowKinds.add(item.kind)
-            y += rowH
+            y += slabH + gap
         }
     }
 
@@ -688,7 +759,7 @@ class IslandView(context: Context) : View(context) {
 
     private fun drawSkip(c: Canvas, r: RectF, forward: Boolean) {
         val s = r.width() * 0.26f
-        glyphPaint.color = 0xCCFFFFFF.toInt()
+        glyphPaint.color = withAlpha(fgColor, 0xCC)
         val cx = r.centerX()
         val cy = r.centerY()
         glyphPath.reset()
@@ -713,7 +784,7 @@ class IslandView(context: Context) : View(context) {
     private fun drawSquareStop(c: Canvas, r: RectF) {
         val s = r.width() * 0.30f
         tmp.set(r.centerX() - s / 2f, r.centerY() - s / 2f, r.centerX() + s / 2f, r.centerY() + s / 2f)
-        glyphPaint.color = Color.WHITE
+        glyphPaint.color = fgColor
         c.drawRoundRect(tmp, dp(1.5f), dp(1.5f), glyphPaint)
     }
 
@@ -733,7 +804,7 @@ class IslandView(context: Context) : View(context) {
 
     private fun drawTorch(c: Canvas, cx: Float, cy: Float, size: Float) {
         val s = size * 0.62f
-        glyphPaint.color = Color.WHITE
+        glyphPaint.color = fgColor
         tmp.set(cx - s * 0.20f, cy - s * 0.30f, cx + s * 0.20f, cy + s * 0.34f)
         c.drawRoundRect(tmp, s * 0.08f, s * 0.08f, glyphPaint)
         glyphPath.reset()
@@ -742,13 +813,13 @@ class IslandView(context: Context) : View(context) {
         glyphPath.lineTo(cx - s * 0.46f, cy + s * 0.10f)
         glyphPath.lineTo(cx - s * 0.24f, cy - s * 0.06f)
         glyphPath.close()
-        glyphPaint.color = withAlpha(0xFFFFFF, 0x88)
+        glyphPaint.color = withAlpha(fgColor, 0x88)
         c.drawPath(glyphPath, glyphPaint)
     }
 
     private fun drawClock(c: Canvas, cx: Float, cy: Float, size: Float) {
         val s = size * 0.62f
-        glyphPaint.color = Color.WHITE
+        glyphPaint.color = fgColor
         glyphPaint.style = Paint.Style.STROKE
         glyphPaint.strokeWidth = dp(2f)
         c.drawCircle(cx, cy + s * 0.06f, s * 0.42f, glyphPaint)
@@ -764,7 +835,7 @@ class IslandView(context: Context) : View(context) {
 
     private fun drawBell(c: Canvas, cx: Float, cy: Float, size: Float) {
         val s = size * 0.62f
-        glyphPaint.color = Color.WHITE
+        glyphPaint.color = fgColor
         glyphPath.reset()
         glyphPath.moveTo(cx - s * 0.34f, cy + s * 0.20f)
         glyphPath.lineTo(cx - s * 0.26f, cy + s * 0.10f)
@@ -779,7 +850,7 @@ class IslandView(context: Context) : View(context) {
     }
 
     private fun drawNote(c: Canvas, cx: Float, cy: Float, size: Float) {
-        glyphPaint.color = withAlpha(0xFFFFFF, 0x66)
+        glyphPaint.color = withAlpha(fgColor, 0x66)
         val s = size * 0.5f
         c.drawCircle(cx - s * 0.18f, cy + s * 0.30f, s * 0.20f, glyphPaint)
         tmp.set(cx - s * 0.02f, cy - s * 0.45f, cx + s * 0.05f, cy + s * 0.30f)

@@ -83,6 +83,12 @@ class NotificationWatcher(
 
         val lower = (title + " " + text).lowercase()
         if (lower.contains("charg")) return false
+        // network / connectivity noise is never useful in the island
+        val blocked = listOf(
+            "network", "speed", "volte", "vpn", "wi-fi", "wifi", "data usage",
+            "connected", "connecting", "hotspot", "tether"
+        )
+        if (blocked.any { lower.contains(it) }) return false
         return true
     }
 

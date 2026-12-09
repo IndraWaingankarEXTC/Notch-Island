@@ -78,6 +78,16 @@ class MainActivity : Activity() {
             IslandService.send(this, IslandService.ACTION_REFRESH)
         }
 
+        val themeIds = intArrayOf(R.id.btnThemeDark, R.id.btnThemeLight, R.id.btnThemeGlass)
+        for (i in themeIds.indices) {
+            findViewById<Button>(themeIds[i]).setOnClickListener {
+                prefs.theme = i
+                IslandService.send(this, IslandService.ACTION_REFRESH)
+                updateThemeButtons()
+            }
+        }
+        updateThemeButtons()
+
         val swLive = findViewById<Switch>(R.id.swLive)
         swLive.isChecked = prefs.showNotifications
         swLive.setOnCheckedChangeListener { _, checked ->
@@ -151,6 +161,16 @@ class MainActivity : Activity() {
                 if (fromUser) IslandService.send(this@MainActivity, IslandService.ACTION_REFRESH)
             }
         })
+    }
+
+    private fun updateThemeButtons() {
+        val ids = intArrayOf(R.id.btnThemeDark, R.id.btnThemeLight, R.id.btnThemeGlass)
+        for (i in ids.indices) {
+            val button = findViewById<Button>(ids[i])
+            val selected = prefs.theme == i
+            button.setBackgroundResource(if (selected) R.drawable.btn_primary else R.drawable.btn_ghost)
+            button.setTextColor(if (selected) 0xFF08130B.toInt() else 0xFFFFFFFF.toInt())
+        }
     }
 
     private fun widthLabel(scale: Float): String =

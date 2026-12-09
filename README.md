@@ -197,3 +197,24 @@ If you would rather keep both, use **Push down** to separate them.
   play-pause.
 - **Settings screen rebuilt** with cards, spacing and readable type.
 - **Simulation buttons removed** — the app now only shows real events.
+
+---
+
+## v1.3 — melts into the frame, slabs, themes
+
+- **New outline.** The bottom boundary now leaves the top edge horizontally,
+  eases down to the deepest point under the camera and comes back up the same
+  way. There is no corner anywhere, so it reads as part of the bezel rather than
+  a box stuck to it. Because the ends taper to zero height, the shape cannot
+  cover the clock or the signal cluster — the width is also capped at 46% of the
+  screen. `Curve into the edge` controls how long it hugs the top before dipping.
+- **Collapsed state is icon-only.** Just the glyph (album art for music), plus a
+  waveform or a percentage where it helps. No titles, nothing to clip.
+- **Separate slabs.** With more than one item live, the expanded view is now
+  individual rounded slabs with gaps between them, not rows inside one card.
+  Tap a slab to run its action.
+- **Themes.** Dark (pure black), Light (off-white) and Glass (translucent with a
+  hairline border). Every glyph, chip and text colour follows the theme.
+- **No network noise.** The notification mirror is **off by default**, and when
+  you turn it on it filters out network speed, VoLTE, VPN, hotspot and Wi-Fi
+  notifications.

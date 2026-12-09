@@ -42,8 +42,13 @@ class Prefs(context: Context) {
         get() = sp.getInt("y_offset_dp", 0)
         set(value) = sp.edit().putInt("y_offset_dp", value).apply()
 
-    /** Mirror other ongoing notifications (navigation, recorder, downloads…). */
+    /** Mirror other ongoing notifications. Off by default: too noisy for most people. */
     var showNotifications: Boolean
-        get() = sp.getBoolean("show_notifications", true)
+        get() = sp.getBoolean("show_notifications", false)
         set(value) = sp.edit().putBoolean("show_notifications", value).apply()
+
+    /** 0 dark, 1 light, 2 glass. */
+    var theme: Int
+        get() = sp.getInt("theme", 0)
+        set(value) = sp.edit().putInt("theme", value).apply()
 }

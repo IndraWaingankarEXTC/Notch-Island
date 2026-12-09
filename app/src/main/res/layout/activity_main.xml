@@ -119,6 +119,56 @@
                 android:textSize="14sp" />
 
             <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Theme"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnThemeDark"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginRight="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_primary"
+                    android:text="Dark"
+                    android:textAllCaps="false"
+                    android:textColor="#08130B"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnThemeLight"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginRight="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_ghost"
+                    android:text="Light"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnThemeGlass"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_ghost"
+                    android:text="Glass"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <TextView
                 android:id="@+id/tvWidth"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -153,7 +203,7 @@
                 android:id="@+id/tvRadius"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Bottom corner radius"
+                android:text="Curve into the edge"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 

@@ -239,7 +239,11 @@ class IslandService : Service(), IslandView.Callback {
         cH = max(m.statusBarHeight, notchBottom) + dp(prefs.extraHeightDp.toFloat())
 
         eW = min(dp(prefs.expandedWidthDp.toFloat()), m.screenWidth - dp(20f))
-        eH = if (count <= 1) dp(132f) else dp(12f) + dp(56f) * min(count, 3)
+        eH = if (count <= 1) {
+            dp(132f)
+        } else {
+            dp(8f) + dp(56f) * min(count, 3) + dp(6f) * (min(count, 3) - 1)
+        }
         yOffsetPx = dp(prefs.yOffsetDp.toFloat())
     }
 
@@ -268,6 +272,8 @@ class IslandService : Service(), IslandView.Callback {
         v.expandedWidth = eW
         v.expandedHeight = eH
         v.cameraHalfWidth = cameraHalf
+        v.curve = prefs.bottomRadiusDp / 34f
+        v.applyTheme(prefs.theme)
         v.flushTop = prefs.flushTop
         v.bottomRadius = prefs.bottomRadiusDp * resources.displayMetrics.density
 
