@@ -182,3 +182,18 @@ draw over it. Turn it off for the app that keeps appearing:
 turn off **Focus notifications** / **Featured notifications**.
 
 If you would rather keep both, use **Push down** to separate them.
+
+---
+
+## v1.2 — content clear of the camera, calmer UI
+
+- **Nothing is drawn under the lens any more.** The island reads the physical
+  cutout width and lays every glyph and label out in the two lanes either side of
+  it. The camera always sits in an empty black gap in the middle.
+- **Width ceiling.** The island is capped at 46% of the screen width and stays
+  inside that band, so it can never reach the clock on the left or the
+  signal/battery cluster on the right. The width slider still works inside the cap.
+- **Media card got transport controls.** Previous / play-pause / next, not just
+  play-pause.
+- **Settings screen rebuilt** with cards, spacing and readable type.
+- **Simulation buttons removed** — the app now only shows real events.

@@ -60,27 +60,6 @@ class MainActivity : Activity() {
 
         btnToggle.setOnClickListener { toggleService() }
 
-        findViewById<Button>(R.id.btnStack).setOnClickListener {
-            startIfNeeded()
-            IslandService.send(this, IslandService.ACTION_TEST_STACK)
-        }
-        findViewById<Button>(R.id.btnMedia).setOnClickListener {
-            startIfNeeded()
-            IslandService.send(this, IslandService.ACTION_TEST_MEDIA)
-        }
-        findViewById<Button>(R.id.btnCharging).setOnClickListener {
-            startIfNeeded()
-            IslandService.send(this, IslandService.ACTION_TEST_CHARGING)
-        }
-        findViewById<Button>(R.id.btnTorch).setOnClickListener {
-            startIfNeeded()
-            IslandService.send(this, IslandService.ACTION_TEST_TORCH)
-        }
-        findViewById<Button>(R.id.btnStopwatch).setOnClickListener {
-            startIfNeeded()
-            IslandService.send(this, IslandService.ACTION_TEST_STOPWATCH)
-        }
-
         setupShape()
         setupSliders()
         askNotificationPermission()
@@ -199,18 +178,6 @@ class MainActivity : Activity() {
             prefs.enabled = true
             IslandService.start(this)
             Toast.makeText(this, "Island on. Play something to see it.", Toast.LENGTH_SHORT).show()
-        }
-        updateUi()
-    }
-
-    private fun startIfNeeded() {
-        if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Grant 'display over other apps' first", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (!prefs.enabled) {
-            prefs.enabled = true
-            IslandService.start(this)
         }
         updateUi()
     }

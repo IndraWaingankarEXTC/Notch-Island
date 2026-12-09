@@ -17,7 +17,15 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-enum class IslandAction { TogglePlayback, TurnTorchOff, ToggleStopwatch, ResetStopwatch, Collapse }
+enum class IslandAction {
+    TogglePlayback,
+    PrevTrack,
+    NextTrack,
+    TurnTorchOff,
+    ToggleStopwatch,
+    ResetStopwatch,
+    Collapse
+}
 
 /**
  * The island itself.
@@ -59,6 +67,9 @@ class IslandView(context: Context) : View(context) {
 
     /** Bottom corner radius in pixels, used when [flushTop]. */
     var bottomRadius = 0f
+
+    /** Half the physical camera cutout width in pixels. Content is kept clear of it. */
+    var cameraHalfWidth = 0f
 
     var fraction = 0f
         private set
@@ -136,6 +147,8 @@ class IslandView(context: Context) : View(context) {
 
     private val controlRect = RectF()
     private val secondaryRect = RectF()
+    private val prevRect = RectF()
+    private val nextRect = RectF()
     private val rowRects = ArrayList<RectF>()
     private val rowKinds = ArrayList<IslandKind>()
 
@@ -235,6 +248,14 @@ class IslandView(context: Context) : View(context) {
         }
 
         val item = items.getOrNull(index) ?: return
+        if (prevRect.contains(x, y)) {
+            callback?.onAction(IslandAction.PrevTrack)
+            return
+        }
+        if (nextRect.contains(x, y)) {
+            callback?.onAction(IslandAction.NextTrack)
+            return
+        }
         if (controlRect.contains(x, y)) {
             callback?.onAction(actionFor(item.kind, item))
             return
@@ -325,36 +346,48 @@ class IslandView(context: Context) : View(context) {
 
     private fun drawCollapsed(c: Canvas, item: IslandItem, w: Float, h: Float) {
         val cy = h / 2f
-        when (item.kind) {
-            IslandKind.MEDIA -> {
-                val artSize = h * 0.58f
-                val barsW = dp(22.5f)
-                val gap = dp(10f)
-                val total = artSize + gap + barsW
-                var x = (w - total) / 2f
-                drawArt(c, item.art, RectF(x, cy - artSize / 2f, x + artSize, cy + artSize / 2f), artSize / 2f)
-                x += artSize + gap
-                drawWaveform(c, x, cy, item.playing)
-            }
+        val pad = dp(10f)
+        val gap = dp(9f)
 
-            IslandKind.CHARGING -> {
-                val label = "${(item.progress.coerceIn(0f, 1f) * 100f).roundToInt()}%"
-                iconWithLabel(c, w, cy, h * 0.52f, label) { _, cx, cyy, size -> drawBolt(c, cx, cyy, size) }
-            }
+        // The camera sits dead centre. Everything is drawn in the two lanes beside
+        // it, so no glyph or label is ever hidden behind the lens.
+        val leftEnd = w / 2f - cameraHalfWidth - gap
+        val rightStart = w / 2f + cameraHalfWidth + gap
+        val leftW = leftEnd - pad
+        val rightW = (w - pad) - rightStart
 
-            IslandKind.TORCH -> {
-                iconWithLabel(c, w, cy, h * 0.52f, "") { _, cx, cyy, size -> drawTorch(c, cx, cyy, size) }
-            }
+        if (leftW >= dp(11f) && rightW >= dp(11f)) {
+            val iconSize = minOf(h * 0.52f, dp(26f))
+            when (item.kind) {
+                IslandKind.MEDIA -> {
+                    val artSize = minOf(h * 0.55f, leftW)
+                    drawArt(
+                        c, item.art,
+                        RectF(leftEnd - artSize, cy - artSize / 2f, leftEnd, cy + artSize / 2f),
+                        artSize / 2f
+                    )
+                    drawWaveform(c, rightStart, cy, item.playing)
+                }
 
-            IslandKind.STOPWATCH -> {
-                val label = item.title
-                val tw = pillPaint.measureText(label)
-                c.drawText(label, (w - tw) / 2f, baseline(cy, pillPaint), pillPaint)
-            }
+                IslandKind.CHARGING -> {
+                    drawBolt(c, leftEnd - iconSize / 2f, cy, iconSize)
+                    val label = "${(item.progress.coerceIn(0f, 1f) * 100f).roundToInt()}%"
+                    c.drawText(fit(label, pillPaint, rightW), rightStart, baseline(cy, pillPaint), pillPaint)
+                }
 
-            IslandKind.NOTIFICATION -> {
-                val label = fit(item.title, pillPaint, w - dp(58f))
-                iconWithLabel(c, w, cy, h * 0.46f, label) { _, cx, cyy, size -> drawBell(c, cx, cyy, size) }
+                IslandKind.TORCH -> {
+                    drawTorch(c, leftEnd - iconSize / 2f, cy, iconSize)
+                }
+
+                IslandKind.STOPWATCH -> {
+                    drawClock(c, leftEnd - iconSize / 2f, cy, iconSize)
+                    c.drawText(fit(item.title, pillPaint, rightW), rightStart, baseline(cy, pillPaint), pillPaint)
+                }
+
+                IslandKind.NOTIFICATION -> {
+                    drawBell(c, leftEnd - iconSize / 2f, cy, iconSize)
+                    c.drawText(fit(item.title, pillPaint, rightW), rightStart, baseline(cy, pillPaint), pillPaint)
+                }
             }
         }
 
@@ -365,7 +398,7 @@ class IslandView(context: Context) : View(context) {
             val startX = (w - (n - 1) * spacing) / 2f
             for (i in 0 until n) {
                 glyphPaint.color = if (i == index) 0xCCFFFFFF.toInt() else 0x44FFFFFF
-                c.drawCircle(startX + i * spacing, h - dp(6.5f), dp(1.7f), glyphPaint)
+                c.drawCircle(startX + i * spacing, h - dp(6f), dp(1.7f), glyphPaint)
             }
         }
     }
@@ -415,6 +448,8 @@ class IslandView(context: Context) : View(context) {
 
         controlRect.setEmpty()
         secondaryRect.setEmpty()
+        prevRect.setEmpty()
+        nextRect.setEmpty()
 
         val pad = dp(16f)
         val cy = h / 2f
@@ -425,11 +460,18 @@ class IslandView(context: Context) : View(context) {
         val textLeft = iconRect.right + dp(13f)
         val textRight: Float = when (item.kind) {
             IslandKind.MEDIA -> {
-                val btn = dp(40f)
-                val r = RectF(w - pad - btn, cy - btn / 2f, w - pad, cy + btn / 2f)
-                drawPlayPause(c, r, item.playing)
-                controlRect.set(r)
-                r.left
+                val btn = dp(34f)
+                val bgap = dp(6f)
+                val next = RectF(w - pad - btn, cy - btn / 2f, w - pad, cy + btn / 2f)
+                val play = RectF(next.left - bgap - btn, cy - btn / 2f, next.left - bgap, cy + btn / 2f)
+                val prev = RectF(play.left - bgap - btn, cy - btn / 2f, play.left - bgap, cy + btn / 2f)
+                drawSkip(c, prev, false)
+                drawPlayPause(c, play, item.playing)
+                drawSkip(c, next, true)
+                controlRect.set(play)
+                prevRect.set(prev)
+                nextRect.set(next)
+                prev.left
             }
 
             IslandKind.TORCH -> {
@@ -642,6 +684,30 @@ class IslandView(context: Context) : View(context) {
             glyphPath.close()
             c.drawPath(glyphPath, btnFgPaint)
         }
+    }
+
+    private fun drawSkip(c: Canvas, r: RectF, forward: Boolean) {
+        val s = r.width() * 0.26f
+        glyphPaint.color = 0xCCFFFFFF.toInt()
+        val cx = r.centerX()
+        val cy = r.centerY()
+        glyphPath.reset()
+        if (forward) {
+            glyphPath.moveTo(cx - s * 0.5f, cy - s * 0.9f)
+            glyphPath.lineTo(cx + s * 0.5f, cy)
+            glyphPath.lineTo(cx - s * 0.5f, cy + s * 0.9f)
+            glyphPath.close()
+            c.drawPath(glyphPath, glyphPaint)
+            tmp.set(cx + s * 0.55f, cy - s * 0.9f, cx + s * 0.85f, cy + s * 0.9f)
+        } else {
+            glyphPath.moveTo(cx + s * 0.5f, cy - s * 0.9f)
+            glyphPath.lineTo(cx - s * 0.5f, cy)
+            glyphPath.lineTo(cx + s * 0.5f, cy + s * 0.9f)
+            glyphPath.close()
+            c.drawPath(glyphPath, glyphPaint)
+            tmp.set(cx - s * 0.85f, cy - s * 0.9f, cx - s * 0.55f, cy + s * 0.9f)
+        }
+        c.drawRoundRect(tmp, dp(1f), dp(1f), glyphPaint)
     }
 
     private fun drawSquareStop(c: Canvas, r: RectF) {

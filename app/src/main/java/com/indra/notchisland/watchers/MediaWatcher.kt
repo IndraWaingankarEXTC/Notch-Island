@@ -87,6 +87,20 @@ class MediaWatcher(
         }
     }
 
+    fun next() {
+        try {
+            controller?.transportControls?.skipToNext()
+        } catch (ignored: Exception) {
+        }
+    }
+
+    fun previous() {
+        try {
+            controller?.transportControls?.skipToPrevious()
+        } catch (ignored: Exception) {
+        }
+    }
+
     private fun pick(list: List<MediaController>?) {
         if (list.isNullOrEmpty()) {
             try {

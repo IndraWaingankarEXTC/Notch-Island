@@ -82,6 +82,7 @@ class IslandService : Service(), IslandView.Callback {
 
     private var notchCenterX = 0
     private var screenW = 0
+    private var cameraHalf = 0f
     private var yOffsetPx = 0
     private var cW = 0
     private var cH = 0
@@ -226,10 +227,13 @@ class IslandService : Service(), IslandView.Callback {
         val cut = m.cutout
         val notchWidth = cut?.width()?.toFloat() ?: (m.screenWidth * 0.085f)
         notchCenterX = cut?.let { (it.left + it.right) / 2 } ?: (m.screenWidth / 2)
+        cameraHalf = notchWidth / 2f
 
+        // Hard ceiling: the island must never reach the clock or the battery/signal
+        // cluster, so it is capped at 46% of the screen and stays inside that band.
         cW = max(notchWidth * prefs.widthScale, dp(150f).toFloat())
             .toInt()
-            .coerceAtMost((m.screenWidth * 0.72f).toInt())
+            .coerceAtMost((m.screenWidth * 0.46f).toInt())
 
         val notchBottom = cut?.bottom ?: 0
         cH = max(m.statusBarHeight, notchBottom) + dp(prefs.extraHeightDp.toFloat())
@@ -263,6 +267,7 @@ class IslandService : Service(), IslandView.Callback {
         v.collapsedHeight = cH
         v.expandedWidth = eW
         v.expandedHeight = eH
+        v.cameraHalfWidth = cameraHalf
         v.flushTop = prefs.flushTop
         v.bottomRadius = prefs.bottomRadiusDp * resources.displayMetrics.density
 
@@ -336,6 +341,8 @@ class IslandService : Service(), IslandView.Callback {
     override fun onAction(action: IslandAction) {
         when (action) {
             IslandAction.TogglePlayback -> media?.toggle()
+            IslandAction.PrevTrack -> media?.previous()
+            IslandAction.NextTrack -> media?.next()
             IslandAction.TurnTorchOff -> torch?.turnOff()
             IslandAction.ToggleStopwatch -> stopwatch?.toggle()
             IslandAction.ResetStopwatch -> stopwatch?.reset()
