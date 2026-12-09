@@ -34,7 +34,7 @@ class Prefs(context: Context) {
 
     /** Bottom corner radius of the notch shape, in dp. */
     var bottomRadiusDp: Int
-        get() = sp.getInt("bottom_radius_dp", 20)
+        get() = sp.getInt("bottom_radius_dp", 24)
         set(value) = sp.edit().putInt("bottom_radius_dp", value).apply()
 
     /** Pushes the whole thing down, in dp. Useful if SystemUI draws above it. */

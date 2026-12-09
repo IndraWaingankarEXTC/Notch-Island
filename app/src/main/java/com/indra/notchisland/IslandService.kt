@@ -83,6 +83,7 @@ class IslandService : Service(), IslandView.Callback {
     private var notchCenterX = 0
     private var screenW = 0
     private var cameraHalf = 0f
+    private var appliedTheme = -1
     private var yOffsetPx = 0
     private var cW = 0
     private var cH = 0
@@ -263,6 +264,11 @@ class IslandService : Service(), IslandView.Callback {
     }
 
     private fun showWindow() {
+        if (params != null && appliedTheme != prefs.theme) {
+            removeWindow()
+        }
+        appliedTheme = prefs.theme
+
         val v = view ?: IslandView(this).also {
             it.callback = this
             view = it
@@ -299,6 +305,15 @@ class IslandService : Service(), IslandView.Callback {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 p.layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                prefs.theme == IslandView.THEME_GLASS
+            ) {
+                try {
+                    p.flags = p.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                    p.setBackgroundBlurRadius(dp(24))
+                } catch (ignored: Throwable) {
+                }
             }
             params = p
             try {

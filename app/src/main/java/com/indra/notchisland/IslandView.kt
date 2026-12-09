@@ -83,6 +83,9 @@ class IslandView(context: Context) : View(context) {
     /** 0..1, how long the outline hugs the top edge before dipping. */
     var curve = 0.2f
 
+    private var glassShader: android.graphics.Shader? = null
+    private var glassHeight = -1f
+
     private var fgColor = Color.WHITE
     private var subColor = 0xFF9A9AA0.toInt()
 
@@ -347,6 +350,21 @@ class IslandView(context: Context) : View(context) {
 
         // One outline while collapsed; it dissolves as the separate slabs fade in.
         val shapeAlpha = if (stacked) (1f - fraction * 1.4f).coerceIn(0f, 1f) else 1f
+        // glass gets a vertical gradient so it reads as a pane, not flat paint
+        if (themeMode == THEME_GLASS) {
+            if (glassShader == null || glassHeight != h) {
+                glassShader = android.graphics.LinearGradient(
+                    0f, 0f, 0f, h,
+                    0xE03A3A46.toInt(), 0xC208080C.toInt(),
+                    android.graphics.Shader.TileMode.CLAMP
+                )
+                glassHeight = h
+            }
+            bgPaint.shader = glassShader
+        } else {
+            bgPaint.shader = null
+        }
+
         if (shapeAlpha > 0.01f) {
             buildShape(w, h, radius)
             val savedBg = bgPaint.alpha
@@ -354,7 +372,17 @@ class IslandView(context: Context) : View(context) {
             bgPaint.alpha = (savedBg * shapeAlpha).toInt()
             ringPaint.alpha = (savedRing * shapeAlpha).toInt()
             canvas.drawPath(shapePath, bgPaint)
-            if (!flushTop || themeMode != THEME_DARK) canvas.drawPath(shapePath, ringPaint)
+            if (!flushTop || themeMode != THEME_DARK) {
+                canvas.drawPath(shapePath, ringPaint)
+                if (themeMode == THEME_GLASS) {
+                    val saved = ringPaint.strokeWidth
+                    ringPaint.strokeWidth = dp(0.8f)
+                    ringPaint.color = 0x66FFFFFF
+                    canvas.drawPath(shapePath, ringPaint)
+                    ringPaint.color = 0x45FFFFFF
+                    ringPaint.strokeWidth = saved
+                }
+            }
             bgPaint.alpha = savedBg
             ringPaint.alpha = savedRing
         }
@@ -395,16 +423,17 @@ class IslandView(context: Context) : View(context) {
             shapePath.addRoundRect(RectF(0f, 0f, w, h), radius, radius, Path.Direction.CW)
             return
         }
-        // Wide notch that melts into the frame. The outline leaves the top edge
-        // horizontally, eases down to the deepest point at the centre and comes
-        // back up the same way — no corner anywhere, so it reads as part of the
-        // bezel instead of a box stuck onto it.
-        val cx = w / 2f
-        val k = curve.coerceIn(0.04f, 0.34f)
+        // A wide notch: flat against the top edge, straight sides, generous rounded
+        // bottom corners. A 2.5dp taper on each side is just enough that the sides
+        // ease into the frame instead of meeting it at a hard right angle.
+        val r = radius.coerceIn(0f, minOf(h * 0.9f, w * 0.30f))
+        val t = minOf(dp(2.5f), w * 0.02f)
         shapePath.moveTo(0f, 0f)
         shapePath.lineTo(w, 0f)
-        shapePath.cubicTo(w * (1f - k), 0f, w * 0.72f, h, cx, h)
-        shapePath.cubicTo(w * 0.28f, h, w * k, 0f, 0f, 0f)
+        shapePath.lineTo(w - t, h - r)
+        shapePath.quadTo(w - t, h, w - t - r, h)
+        shapePath.lineTo(t + r, h)
+        shapePath.quadTo(t, h, t, h - r)
         shapePath.close()
     }
 
